@@ -19,6 +19,7 @@ const listingsRoutes = require('./routes/listings');
 const offersRoutes = require('./routes/offers');
 const inquiriesRoutes = require('./routes/inquiries');
 const matchMessagesRoutes = require('./routes/matchMessages');
+const cloudinaryRoutes = require('./routes/cloudinary');
 
 // Test Route
 app.get('/api/health', (req, res) => {
@@ -29,6 +30,7 @@ app.use('/api/listings', listingsRoutes);
 app.use('/api/offers', offersRoutes);
 app.use('/api/inquiries', inquiriesRoutes);
 app.use('/api/matches', matchMessagesRoutes);
+app.use('/api/cloudinary', cloudinaryRoutes);
 
 const server = http.createServer(app);
 initSocket(server);

@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { getMatchMessages, sendMatchMessage } from '../api/matches';
 import { getSocket } from '../api/socket';
+import { uploadToCloudinary } from '../api/cloudinaryUpload';
+import * as DocumentPicker from 'expo-document-picker';
 import { CURRENT_USER_ID } from '../config/currentUser';
 import ChatBubble from '../components/ChatBubble';
 
@@ -24,6 +26,8 @@ export default function MatchChatScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   // Socket Status: 'connecting' | 'live' | 'error'
   const [socketStatus, setSocketStatus] = useState('connecting');
@@ -129,13 +133,54 @@ export default function MatchChatScreen({ route, navigation }) {
     }
   };
 
+  const pickAndUploadFile = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        copyToCacheDirectory: true,
+      });
+
+      if (result.canceled || !result.assets || result.assets.length === 0) {
+        return;
+      }
+
+      const file = result.assets[0];
+      
+      setUploading(true);
+      setUploadProgress(0);
+
+      const uploadedData = await uploadToCloudinary(file, (percent) => {
+        setUploadProgress(percent);
+      });
+
+      const filePayload = {
+        fileUrl: uploadedData.url,
+        fileType: uploadedData.fileType,
+        fileName: uploadedData.fileName,
+        fileSize: uploadedData.fileSize
+      };
+
+      const newMessage = await sendMatchMessage(matchId, CURRENT_USER_ID, '', filePayload);
+      
+      setMessages(prev => {
+        if (prev.some(m => m._id === newMessage._id)) return prev;
+        return [newMessage, ...prev];
+      });
+
+    } catch (err) {
+      Alert.alert('Upload Failed', err.message || 'An error occurred during file upload');
+    } finally {
+      setUploading(false);
+      setUploadProgress(0);
+    }
+  };
+
   const renderMessage = ({ item }) => {
     const isMe = item.senderId === CURRENT_USER_ID;
     return (
       <ChatBubble 
-        text={item.text} 
+        message={item} 
         isMe={isMe} 
-        createdAt={item.createdAt} 
       />
     );
   };
@@ -177,8 +222,8 @@ export default function MatchChatScreen({ route, navigation }) {
   return (
     <KeyboardAvoidingView 
       style={styles.container} 
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={90}
     >
       {renderStatusBanner()}
 
@@ -191,10 +236,17 @@ export default function MatchChatScreen({ route, navigation }) {
         showsVerticalScrollIndicator={false}
       />
 
+      {uploading && (
+        <View style={styles.uploadProgressContainer}>
+          <Text style={styles.uploadProgressText}>Uploading... {uploadProgress}%</Text>
+        </View>
+      )}
+
       <View style={styles.inputContainer}>
         <TouchableOpacity 
           style={styles.attachButton} 
-          onPress={() => Alert.alert('Coming soon', 'File attachments will be supported in the next version.')}
+          onPress={pickAndUploadFile}
+          disabled={uploading}
         >
           <Text style={styles.attachButtonText}>+</Text>
         </TouchableOpacity>
@@ -324,5 +376,17 @@ const styles = StyleSheet.create({
   },
   sendButtonDisabled: {
     opacity: 0.4,
+  },
+  uploadProgressContainer: {
+    padding: 8,
+    backgroundColor: '#E5F3FF',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#E5E5EA',
+  },
+  uploadProgressText: {
+    color: '#007AFF',
+    fontSize: 12,
+    fontWeight: '600',
   }
 });

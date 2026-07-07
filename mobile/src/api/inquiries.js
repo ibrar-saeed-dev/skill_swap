@@ -20,8 +20,13 @@ export const getInquiryMessages = async (threadId, requestingUserId) => {
   return response.data;
 };
 
-export const sendInquiryMessage = async (threadId, senderId, text) => {
-  const response = await client.post(`/inquiries/${threadId}/messages`, { senderId, text });
+export const sendInquiryMessage = async (threadId, senderId, text, fileData = null) => {
+  const payload = { senderId, text };
+  if (fileData) {
+    Object.assign(payload, fileData);
+    payload.type = 'file';
+  }
+  const response = await client.post(`/inquiries/${threadId}/messages`, payload);
   return response.data;
 };
 

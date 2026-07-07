@@ -61,7 +61,7 @@ export default function MyOffersTab({ navigation }) {
     return (
       <TouchableOpacity 
         style={styles.card} 
-        onPress={() => item.listingId && navigation.navigate('ListingDetail', { id: item.listingId._id })}
+        onPress={() => item.listingId && navigation.navigate('Browse', { screen: 'ListingDetail', params: { id: item.listingId._id } })}
         activeOpacity={0.8}
       >
         <View style={styles.cardHeader}>

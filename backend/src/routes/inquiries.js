@@ -33,6 +33,7 @@ router.post('/', async (req, res) => {
 
     const message = new Message({
       threadType: 'inquiry',
+      threadModel: 'InquiryThread',
       threadId: thread._id,
       senderId: askerId,
       text: initialMessage
@@ -128,8 +129,16 @@ router.get('/:threadId/messages', async (req, res) => {
 // 5. POST /api/inquiries/:threadId/messages
 router.post('/:threadId/messages', async (req, res) => {
   try {
-    const { senderId, text } = req.body;
-    if (!senderId || !text) return res.status(400).json({ error: 'senderId and text required' });
+    const { senderId, text, type, fileUrl, fileType, fileName, fileSize } = req.body;
+    
+    // Basic validation
+    if (!senderId) return res.status(400).json({ error: 'senderId required' });
+    if (type === 'file') {
+      if (!fileUrl) return res.status(400).json({ error: 'fileUrl required for file messages' });
+      if (fileSize > 20 * 1024 * 1024) return res.status(400).json({ error: 'File size exceeds 20MB limit' });
+    } else {
+      if (!text) return res.status(400).json({ error: 'text required for text messages' });
+    }
 
     try {
       const hasAccess = await checkThreadAccess('inquiry', req.params.threadId, senderId);
@@ -138,12 +147,24 @@ router.post('/:threadId/messages', async (req, res) => {
       return res.status(404).json({ error: err.message });
     }
 
-    const message = new Message({
+    const messagePayload = {
       threadType: 'inquiry',
+      threadModel: 'InquiryThread',
       threadId: req.params.threadId,
       senderId,
-      text
-    });
+      type: type || 'text'
+    };
+
+    if (type === 'file') {
+      messagePayload.fileUrl = fileUrl;
+      messagePayload.fileType = fileType;
+      messagePayload.fileName = fileName;
+      messagePayload.fileSize = fileSize;
+    } else {
+      messagePayload.text = text;
+    }
+
+    const message = new Message(messagePayload);
     await message.save();
 
     // Emit via socket.io
